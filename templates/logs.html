@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% from "_macros.html" import quick_add, result, pager %}
+{% block body %}
+<h1>Auth log <span class="muted small">{{ total }} entries (radpostauth)</span></h1>
+<div class="card">
+  <form method="get" class="row" style="margin-bottom:12px">
+    <input name="q" value="{{ search }}" placeholder="MAC, switch or station id" style="width:280px">
+    <select name="result" onchange="this.form.submit()">
+      <option value="">All results</option>
+      <option value="accept" {{ 'selected' if result=='accept' }}>Accept</option>
+      <option value="reject" {{ 'selected' if result=='reject' }}>Reject</option>
+    </select>
+    <button class="sec">Filter</button>
+    {% if search or result %}<a href="{{ url_for('logs') }}">Clear</a>{% endif %}
+  </form>
+  <table>
+    <tr><th>Time</th><th>MAC / User-Name</th><th>Result</th><th>Calling-Station-Id</th><th>Called-Station-Id</th><th></th></tr>
+    {% for r in rows %}
+    <tr>
+      <td>{{ r.authdate.strftime('%Y-%m-%d %H:%M:%S') if r.authdate }}</td>
+      <td class="mono">{% if r.username in known %}<a href="{{ url_for('device_edit', mac=r.username) }}">{{ r.username|pmac }}</a>{% else %}{{ r.username|pmac }}{% endif %}</td>
+      <td>{{ result(r.reply) }}</td>
+      <td class="mono small">{{ r.callingstationid or '' }}</td>
+      <td class="mono small">{{ r.calledstationid or '' }}</td>
+      <td class="actions">{% if r.username not in known %}{{ quick_add(r.username, groups) }}{% endif %}</td>
+    </tr>
+    {% else %}<tr><td colspan="6" class="muted">No entries.</td></tr>{% endfor %}
+  </table>
+  {{ pager(page, pages, 'q=' ~ search|urlencode ~ '&result=' ~ result) }}
+</div>
+{% endblock %}

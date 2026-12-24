@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block body %}
+<p><a href="{{ url_for('devices') }}">← Devices</a></p>
+<h1>Import devices</h1>
+<div class="card">
+  <p>One device per line: <span class="mono">mac[,group[,description]]</span>. Any MAC notation works. A header line starting with <span class="mono">mac</span> is skipped.</p>
+  <form method="post" enctype="multipart/form-data" class="grid" style="gap:12px">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <label class="f">CSV file <input type="file" name="file" accept=".csv,.txt"></label>
+    <label class="f">…or paste
+      <textarea name="text" rows="10" placeholder="aa:bb:cc:dd:ee:01,printers,HP 2nd floor&#10;AABB.CCDD.EE02,cameras&#10;aa-bb-cc-dd-ee-03"></textarea>
+    </label>
+    <label class="f">Group for lines without one
+      <select name="group">
+        {% for g in groups %}<option value="{{ g.groupname }}">{{ g.groupname }}{% if g.vlan %} (VLAN {{ g.vlan }}){% endif %}</option>{% endfor %}
+        <option value="">— no group —</option>
+      </select>
+    </label>
+    <label class="row small"><input type="checkbox" name="update" value="1"> Update group{% if notes %}/description{% endif %} of MACs that already exist (and enable them)</label>
+    <div class="row"><button>Import</button></div>
+  </form>
+</div>
+{% endblock %}

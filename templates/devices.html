@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% from "_macros.html" import pager %}
+{% block body %}
+<div class="row" style="margin-bottom:16px">
+  <h1 style="margin:0">Devices <span class="muted small">{{ total }}</span></h1>
+  <span class="spacer"></span>
+  <a class="btn sec" href="{{ url_for('device_import') }}">Import CSV</a>
+  <a class="btn sec" href="{{ url_for('device_export') }}">Export CSV</a>
+</div>
+
+{% if not notes %}
+<div class="hint row">
+  <span>Want a description per device (e.g. "Printer 2nd floor")? That needs one small extra table, <span class="mono">mab_device_info</span>. FreeRADIUS ignores it.</span>
+  <span class="spacer"></span>
+  <form method="post" action="{{ url_for('enable_notes') }}" class="inline" data-confirm="Create table mab_device_info in the RADIUS database?">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="sm sec">Enable descriptions</button>
+  </form>
+</div>
+{% endif %}
+
+<div class="card">
+  <h2>Add device</h2>
+  <form method="post" action="{{ url_for('device_add') }}" class="row">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <input name="mac" placeholder="MAC, any format: aa:bb:cc:dd:ee:ff" required style="width:260px" class="mono">
+    <select name="group">
+      {% for g in groups %}<option value="{{ g.groupname }}">{{ g.groupname }}{% if g.vlan %} (VLAN {{ g.vlan }}){% endif %}</option>{% endfor %}
+      <option value="">— no group (default VLAN) —</option>
+    </select>
+    {% if notes %}<input name="description" placeholder="Description" style="width:260px">{% endif %}
+    <select name="enabled"><option value="1">Enabled</option><option value="0">Disabled</option></select>
+    <button>Add</button>
+  </form>
+  <p class="muted small" style="margin:8px 0 0">Stored as <span class="mono">{{ mac_format }}</span> format,
+    {% if check_mode == 'password' %}<span class="mono">Cleartext-Password := &lt;mac&gt;</span>{% else %}<span class="mono">Auth-Type := Accept</span>{% endif %}.</p>
+</div>
+
+<div class="card">
+  <form method="get" class="row" style="margin-bottom:12px">
+    <input name="q" value="{{ search }}" placeholder="Search MAC{% if notes %} or description{% endif %}" style="width:280px">
+    <select name="group" onchange="this.form.submit()">
+      <option value="">All groups</option>
+      {% for g in groups %}<option value="{{ g.groupname }}" {{ 'selected' if group==g.groupname }}>{{ g.groupname }}</option>{% endfor %}
+      <option value="__none__" {{ 'selected' if group=='__none__' }}>— no group —</option>
+    </select>
+    <select name="status" onchange="this.form.submit()">
+      <option value="">Any status</option>
+      <option value="enabled" {{ 'selected' if status=='enabled' }}>Enabled</option>
+      <option value="disabled" {{ 'selected' if status=='disabled' }}>Disabled</option>
+    </select>
+    <button class="sec">Filter</button>
+    {% if search or group or status %}<a href="{{ url_for('devices') }}">Clear</a>{% endif %}
+  </form>
+
+  <form method="post" action="{{ url_for('device_bulk') }}" id="bulk">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <table>
+      <tr>
+        <th style="width:28px"><input type="checkbox" id="all"></th>
+        <th>MAC</th><th>Group</th><th>VLAN</th>{% if notes %}<th>Description</th>{% endif %}
+        <th>Status</th><th>Last accept</th><th></th>
+      </tr>
+      {% for d in rows %}
+      <tr>
+        <td><input type="checkbox" name="sel" value="{{ d.username }}"></td>
+        <td class="mono"><a href="{{ url_for('device_edit', mac=d.username) }}">{{ d.username|pmac }}</a>
+          {% if d.online_nas %}<span class="dot" title="online on {{ d.online_nas }}"></span>{% endif %}</td>
+        <td>{% if d.groupname %}<span class="badge b-grp">{{ d.groupname }}</span>{% else %}<span class="muted">—</span>{% endif %}</td>
+        <td class="mono">{{ vlan_of.get(d.groupname) or '' }}</td>
+        {% if notes %}<td>{{ d.description or '' }}</td>{% endif %}
+        <td>{% if d.authtype == 'Reject' %}<span class="badge b-bad">Disabled</span>{% else %}<span class="badge b-ok">Enabled</span>{% endif %}</td>
+        <td class="small muted">{{ d.last_seen.strftime('%Y-%m-%d %H:%M') if d.last_seen else 'never' }}</td>
+        <td class="actions">
+          <a class="btn sec sm" href="{{ url_for('device_edit', mac=d.username) }}">Edit</a>
+          <button class="sec sm" formaction="{{ url_for('device_toggle', mac=d.username) }}">{{ 'Enable' if d.authtype == 'Reject' else 'Disable' }}</button>
+        </td>
+      </tr>
+      {% else %}
+      <tr><td colspan="8" class="muted">No devices found.</td></tr>
+      {% endfor %}
+    </table>
+
+    <div class="row" style="margin-top:12px">
+      <span class="muted small">With selected:</span>
+      <select name="action" id="bulkaction">
+        <option value="enable">Enable</option>
+        <option value="disable">Disable</option>
+        {% for g in groups %}<option value="group:{{ g.groupname }}">Move to {{ g.groupname }}{% if g.vlan %} (VLAN {{ g.vlan }}){% endif %}</option>{% endfor %}
+        <option value="group:">Remove from group</option>
+        <option value="delete">Delete</option>
+      </select>
+      <button class="sec" id="bulkgo">Apply</button>
+      <span class="spacer"></span>
+      {{ pager(page, pages, 'q=' ~ search|urlencode ~ '&group=' ~ group|urlencode ~ '&status=' ~ status) }}
+    </div>
+  </form>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+document.getElementById('all').addEventListener('change', e =>
+  document.querySelectorAll('input[name=sel]').forEach(c => c.checked = e.target.checked));
+document.getElementById('bulkgo').addEventListener('click', e => {
+  const n = document.querySelectorAll('input[name=sel]:checked').length;
+  const a = document.getElementById('bulkaction');
+  if (!n) { alert('Select at least one device.'); e.preventDefault(); return; }
+  if (!confirm(`${a.options[a.selectedIndex].text}: ${n} device(s)?`)) e.preventDefault();
+});
+</script>
+{% endblock %}

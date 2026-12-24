@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% from "_macros.html" import quick_add, result %}
+{% block body %}
+<h1>Dashboard</h1>
+<div class="stats">
+  <div class="stat"><div class="n">{{ stats.devices }}</div><div class="l">MAB devices</div></div>
+  <div class="stat"><div class="n">{{ stats.disabled }}</div><div class="l">Disabled</div></div>
+  <div class="stat"><div class="n">{{ stats.groups }}</div><div class="l">Groups / VLANs</div></div>
+  <div class="stat"><div class="n" style="color:var(--ok)">{{ stats.acc24 }}</div><div class="l">Accepts (24 h)</div></div>
+  <div class="stat"><div class="n" style="color:var(--bad)">{{ stats.rej24 }}</div><div class="l">Rejects (24 h)</div></div>
+  <div class="stat"><div class="n">{{ stats.active }}</div><div class="l">Active sessions</div></div>
+</div>
+
+<div class="card">
+  <h2>Unknown MACs rejected in the last 7 days</h2>
+  {% if unknown %}
+  <table>
+    <tr><th>MAC</th><th>Attempts</th><th>Last attempt</th><th>Switch / port</th><th></th></tr>
+    {% for u in unknown %}
+    <tr>
+      <td class="mono">{{ u.username|pmac }}</td>
+      <td>{{ u.attempts }}</td>
+      <td>{{ u.last.strftime('%Y-%m-%d %H:%M:%S') if u.last }}</td>
+      <td class="mono small">{{ u.called or '' }}</td>
+      <td class="actions">{{ quick_add(u.username, groups) }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% else %}<p class="muted">None. Every recent request came from a known device.</p>{% endif %}
+</div>
+
+<div class="card">
+  <div class="row"><h2>Recent authentications</h2><span class="spacer"></span><a href="{{ url_for('logs') }}">Full log →</a></div>
+  <table>
+    <tr><th>Time</th><th>MAC / User-Name</th><th>Result</th><th>Calling-Station-Id</th><th>Called-Station-Id</th></tr>
+    {% for r in recent %}
+    <tr>
+      <td>{{ r.authdate.strftime('%Y-%m-%d %H:%M:%S') if r.authdate }}</td>
+      <td class="mono">{% if r.username in known %}<a href="{{ url_for('device_edit', mac=r.username) }}">{{ r.username|pmac }}</a>{% else %}{{ r.username|pmac }} <span class="badge b-off">unknown</span>{% endif %}</td>
+      <td>{{ result(r.reply) }}</td>
+      <td class="mono small">{{ r.callingstationid or '' }}</td>
+      <td class="mono small">{{ r.calledstationid or '' }}</td>
+    </tr>
+    {% else %}<tr><td colspan="5" class="muted">No entries in radpostauth.</td></tr>{% endfor %}
+  </table>
+</div>
+{% endblock %}

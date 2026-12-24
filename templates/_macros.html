@@ -1,0 +1,26 @@
+{% macro quick_add(mac, groups) -%}
+<form method="post" action="{{ url_for('device_add') }}" class="inline row" style="gap:6px;justify-content:flex-end">
+  <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+  <input type="hidden" name="mac" value="{{ mac }}">
+  <input type="hidden" name="back" value="{{ request.full_path }}">
+  <select name="group" class="sm" style="padding:3px 6px;font-size:12px">
+    {% for g in groups %}<option value="{{ g.groupname }}">{{ g.groupname }}{% if g.vlan %} (VLAN {{ g.vlan }}){% endif %}</option>{% endfor %}
+    <option value="">— no group —</option>
+  </select>
+  <button class="sm">Allow</button>
+</form>
+{%- endmacro %}
+
+{% macro result(reply) -%}
+{% if reply == 'Access-Accept' %}<span class="badge b-ok">Accept</span>{% else %}<span class="badge b-bad">{{ reply|replace('Access-','') }}</span>{% endif %}
+{%- endmacro %}
+
+{% macro pager(page, pages, args) -%}
+{% if pages > 1 %}
+<div class="pager">
+  {% if page > 1 %}<a class="btn sec sm" href="?{{ args }}&page={{ page-1 }}">‹ Prev</a>{% endif %}
+  <span class="muted small">Page {{ page }} / {{ pages }}</span>
+  {% if page < pages %}<a class="btn sec sm" href="?{{ args }}&page={{ page+1 }}">Next ›</a>{% endif %}
+</div>
+{% endif %}
+{%- endmacro %}

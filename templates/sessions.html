@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block body %}
+<div class="row" style="margin-bottom:16px">
+  <h1 style="margin:0">Sessions <span class="muted small">radacct</span></h1>
+  <span class="spacer"></span>
+  <a class="btn {{ '' if show=='active' else 'sec' }}" href="?show=active">Active</a>
+  <a class="btn {{ '' if show=='all' else 'sec' }}" href="?show=all">Last 200</a>
+</div>
+<div class="card">
+  <table>
+    <tr><th>MAC / User</th><th>NAS</th><th>Port</th><th>IP</th><th>Start</th><th>Stop</th><th>Duration</th><th>In / Out</th></tr>
+    {% for s in rows %}
+    <tr>
+      <td class="mono"><a href="{{ url_for('device_edit', mac=s.username) }}">{{ s.username|pmac }}</a></td>
+      <td class="mono">{{ s.nasipaddress }}</td>
+      <td class="mono small">{{ s.nasportid or '' }}</td>
+      <td class="mono">{{ s.framedipaddress or '' }}</td>
+      <td class="small">{{ s.acctstarttime.strftime('%Y-%m-%d %H:%M') if s.acctstarttime }}</td>
+      <td class="small">{% if s.acctstoptime %}{{ s.acctstoptime.strftime('%Y-%m-%d %H:%M') }}{% else %}<span class="badge b-ok">active</span>{% endif %}</td>
+      <td class="small">{% if s.acctsessiontime %}{{ '%dh %02dm' % (s.acctsessiontime // 3600, (s.acctsessiontime % 3600) // 60) }}{% endif %}</td>
+      <td class="small muted">{{ '%.1f' % ((s.acctinputoctets or 0) / 1048576) }} / {{ '%.1f' % ((s.acctoutputoctets or 0) / 1048576) }} MB</td>
+    </tr>
+    {% else %}<tr><td colspan="8" class="muted">No sessions. (Accounting must be enabled on the switch for this page.)</td></tr>{% endfor %}
+  </table>
+</div>
+{% endblock %}

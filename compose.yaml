@@ -1,0 +1,49 @@
+# MAB Manager - docker compose
+#   docker compose up -d        -> http://<host>:8080
+#
+# All settings are environment variables below. Values in ${...} are filled from your shell
+# or from a .env file next to this compose file; the part after ":-" is the default.
+# Required secrets use ":?" and compose refuses to start until they are set.
+services:
+  mab-manager:
+    image: docker.io/cm98765432/mab-manager:1.3
+    container_name: mab-manager
+    restart: unless-stopped
+    ports:
+      - "${PUBLISH_PORT:-8080}:8080"
+    environment:
+      # --- PostgreSQL (FreeRADIUS database) ---
+      DB_HOST: ${DB_HOST:-172.16.1.18}
+      DB_PORT: ${DB_PORT:-5432}
+      DB_NAME: ${DB_NAME:-radius}
+      DB_USER: ${DB_USER:-radius}
+      DB_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD}
+
+      # --- GUI login ---
+      ADMIN_USER: ${ADMIN_USER:-admin}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?set ADMIN_PASSWORD}
+      SECRET_KEY: ${SECRET_KEY:?set SECRET_KEY to a long random string}
+
+      # --- MAB behaviour ---
+      MAC_FORMAT: ${MAC_FORMAT:-plain}          # plain | dash | colon | dot
+      MAC_UPPERCASE: ${MAC_UPPERCASE:-0}
+      MAB_CHECK_MODE: ${MAB_CHECK_MODE:-accept} # accept | password
+
+      # --- Web ---
+      LISTEN_HOST: 0.0.0.0
+      LISTEN_PORT: 8080
+      BEHIND_PROXY: ${BEHIND_PROXY:-0}          # 1 behind nginx/Traefik/Caddy
+      COOKIE_SECURE: ${COOKIE_SECURE:-0}        # 1 when served over HTTPS
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/readyz', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s

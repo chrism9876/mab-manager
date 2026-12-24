@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% block body %}
+<h1>Groups / VLANs</h1>
+<div class="grid g2">
+  <div class="card">
+    <h2>Groups</h2>
+    <table>
+      <tr><th>Group</th><th>VLAN</th><th>Devices</th><th></th></tr>
+      {% for g in groups %}
+      <tr>
+        <td><span class="badge b-grp">{{ g.groupname }}</span></td>
+        <td class="mono">{{ g.vlan or '—' }}</td>
+        <td><a href="{{ url_for('devices', group=g.groupname) }}">{{ g.members }}</a></td>
+        <td class="actions">
+          <button class="sec sm" type="button" onclick='editGroup({{ g.groupname|tojson }}, {{ (g.vlan or "")|tojson }})'>Edit</button>
+          <form method="post" action="{{ url_for('group_delete', name=g.groupname) }}" class="inline"
+                data-confirm="Delete group {{ g.groupname }}{% if g.members %} and remove its {{ g.members }} device assignment(s){% endif %}?">
+            <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+            {% if g.members %}<input type="hidden" name="force" value="1">{% endif %}
+            <button class="danger sm">Delete</button>
+          </form>
+        </td>
+      </tr>
+      {% else %}<tr><td colspan="4" class="muted">No groups yet.</td></tr>{% endfor %}
+    </table>
+  </div>
+
+  <div class="card">
+    <h2 id="gtitle">New group</h2>
+    <form method="post" action="{{ url_for('group_save') }}" class="grid" style="gap:12px">
+      <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+      <input type="hidden" name="original" id="goriginal">
+      <label class="f">Group name <input name="groupname" id="gname" required placeholder="e.g. printers"></label>
+      <label class="f">VLAN (id or name; empty = port's default VLAN) <input name="vlan" id="gvlan" placeholder="e.g. 20"></label>
+      <p class="muted small" style="margin:0">Writes <span class="mono">Tunnel-Type = 13</span>, <span class="mono">Tunnel-Medium-Type = 6</span>,
+        <span class="mono">Tunnel-Private-Group-Id = &lt;VLAN&gt;</span> to radgroupreply.</p>
+      <div class="row"><button>Save group</button><button type="button" class="sec" onclick="editGroup('','')">Reset</button></div>
+    </form>
+  </div>
+</div>
+
+<div class="card">
+  <h2>All group reply attributes <span class="muted small">(advanced: Filter-Id, Session-Timeout, dACLs…)</span></h2>
+  <table>
+    <tr><th>Group</th><th>Attribute</th><th>Op</th><th>Value</th><th></th></tr>
+    {% for a in attrs %}
+    <tr><td>{{ a.groupname }}</td><td class="mono">{{ a.attribute }}</td><td class="mono">{{ a.op }}</td><td class="mono">{{ a.value }}</td>
+      <td class="actions">
+        <form method="post" action="{{ url_for('group_attr') }}" class="inline" data-confirm="Remove {{ a.attribute }} from {{ a.groupname }}?">
+          <input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="delete" value="{{ a.id }}">
+          <button class="danger sm">Remove</button>
+        </form>
+      </td></tr>
+    {% endfor %}
+  </table>
+  <form method="post" action="{{ url_for('group_attr') }}" class="row" style="margin-top:12px">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <select name="groupname">{% for g in groups %}<option>{{ g.groupname }}</option>{% endfor %}</select>
+    <input name="attribute" placeholder="Attribute, e.g. Session-Timeout" list="attrlist" style="width:240px">
+    <datalist id="attrlist"><option>Session-Timeout</option><option>Filter-Id</option><option>Reply-Message</option>
+      <option>Cisco-AVPair</option><option>Termination-Action</option><option>Idle-Timeout</option></datalist>
+    <select name="op"><option>=</option><option>:=</option><option>+=</option></select>
+    <input name="value" placeholder="Value" style="width:220px">
+    <button class="sec">Add attribute</button>
+  </form>
+  {% if checks %}
+  <p class="muted small" style="margin-top:18px">radgroupcheck</p>
+  <table class="mono small">{% for c in checks %}<tr><td>{{ c.groupname }}</td><td>{{ c.attribute }}</td><td>{{ c.op }}</td><td>{{ c.value }}</td></tr>{% endfor %}</table>
+  {% endif %}
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+function editGroup(name, vlan) {
+  document.getElementById('goriginal').value = name;
+  document.getElementById('gname').value = name;
+  document.getElementById('gvlan').value = vlan;
+  document.getElementById('gtitle').textContent = name ? 'Edit group ' + name : 'New group';
+  document.getElementById('gname').focus();
+}
+</script>
+{% endblock %}

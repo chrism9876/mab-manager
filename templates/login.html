@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Log in · MAB Manager{% endblock %}
+{% block body %}
+<div class="card login">
+  <h1>MAB Manager</h1>
+  {% if request.args.get('hint') == 'https' %}
+  <div class="flash error">Login cookie is blocked: this server has COOKIE_SECURE=1, which needs an
+    <b>https://</b> address. Open the HTTPS address, or set COOKIE_SECURE=0 for plain HTTP.</div>
+  {% endif %}
+  <form method="post" class="grid" style="gap:12px">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <label class="f">Username <input name="username" autofocus autocomplete="username"></label>
+    <label class="f">Password <input name="password" type="password" autocomplete="current-password"></label>
+    <button>Log in</button>
+  </form>
+</div>
+{% endblock %}

@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% from "_macros.html" import result %}
+{% block body %}
+<p><a href="{{ url_for('devices') }}">← Devices</a></p>
+<h1 class="mono">{{ mac|pmac }} <span class="muted small">User-Name: {{ mac }}</span></h1>
+
+<div class="grid g2">
+  <div class="card">
+    <h2>Settings</h2>
+    <form method="post" class="grid" style="gap:12px">
+      <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+      <label class="f">Group / VLAN
+        <select name="group">
+          {% for g in groups %}<option value="{{ g.groupname }}" {{ 'selected' if g.groupname==group }}>{{ g.groupname }}{% if g.vlan %} (VLAN {{ g.vlan }}){% endif %}</option>{% endfor %}
+          <option value="" {{ 'selected' if not group }}>— no group (default VLAN) —</option>
+        </select>
+      </label>
+      {% if notes %}<label class="f">Description <input name="description" value="{{ desc }}"></label>{% endif %}
+      <label class="f">Status
+        <select name="enabled">
+          <option value="1" {{ 'selected' if enabled }}>Enabled (Accept)</option>
+          <option value="0" {{ 'selected' if not enabled }}>Disabled (Reject)</option>
+        </select>
+      </label>
+      <div class="row"><button>Save</button></div>
+    </form>
+    <hr style="border:none;border-top:1px solid var(--line);margin:18px 0">
+    <form method="post" action="{{ url_for('device_delete', mac=mac) }}" data-confirm="Delete {{ mac|pmac }} from RADIUS?">
+      <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+      <button class="danger">Delete device</button>
+    </form>
+  </div>
+
+  <div class="card">
+    <h2>Raw RADIUS rows</h2>
+    <p class="muted small" style="margin-top:0">radcheck</p>
+    <table class="mono small">{% for c in check %}<tr><td>{{ c.attribute }}</td><td>{{ c.op }}</td><td>{{ c.value }}</td></tr>{% endfor %}</table>
+    {% if reply %}
+    <p class="muted small">radreply (per-device overrides)</p>
+    <table class="mono small">{% for c in reply %}<tr><td>{{ c.attribute }}</td><td>{{ c.op }}</td><td>{{ c.value }}</td></tr>{% endfor %}</table>
+    {% endif %}
+  </div>
+</div>
+
+<div class="card">
+  <h2>Recent authentications</h2>
+  <table>
+    <tr><th>Time</th><th>Result</th><th>Calling-Station-Id</th><th>Called-Station-Id</th></tr>
+    {% for r in logs %}
+    <tr><td>{{ r.authdate.strftime('%Y-%m-%d %H:%M:%S') if r.authdate }}</td><td>{{ result(r.reply) }}</td>
+        <td class="mono small">{{ r.callingstationid or '' }}</td><td class="mono small">{{ r.calledstationid or '' }}</td></tr>
+    {% else %}<tr><td colspan="4" class="muted">No authentications logged.</td></tr>{% endfor %}
+  </table>
+</div>
+
+<div class="card">
+  <h2>Accounting sessions</h2>
+  <table>
+    <tr><th>Start</th><th>Stop</th><th>NAS</th><th>Port</th><th>IP</th><th>Cause</th></tr>
+    {% for s in sessions %}
+    <tr><td>{{ s.acctstarttime.strftime('%Y-%m-%d %H:%M') if s.acctstarttime }}</td>
+        <td>{% if s.acctstoptime %}{{ s.acctstoptime.strftime('%Y-%m-%d %H:%M') }}{% else %}<span class="badge b-ok">active</span>{% endif %}</td>
+        <td class="mono">{{ s.nasipaddress }}</td><td class="mono small">{{ s.nasportid or '' }}</td>
+        <td class="mono">{{ s.framedipaddress or '' }}</td><td class="small">{{ s.acctterminatecause or '' }}</td></tr>
+    {% else %}<tr><td colspan="6" class="muted">No accounting records.</td></tr>{% endfor %}
+  </table>
+</div>
+{% endblock %}

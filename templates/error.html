@@ -1,0 +1,4 @@
+{% extends "base.html" %}
+{% block body %}
+<div class="card"><h1>Error</h1><p class="mono">{{ msg }}</p><p class="muted">Check DB_HOST / DB_PORT / DB_NAME / DB_USER / DB_PASSWORD in .env and that PostgreSQL accepts connections from this host (pg_hba.conf).</p></div>
+{% endblock %}

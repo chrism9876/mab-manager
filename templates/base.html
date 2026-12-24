@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}MAB Manager{% endblock %}</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+{% if session.user %}
+<header class="top">
+  <div class="brand">MAB&nbsp;Manager <span class="muted small">FreeRADIUS · {{ db_name }}@{{ db_host }}</span></div>
+  <nav>
+    {% set ep = request.endpoint or '' %}
+    <a href="{{ url_for('dashboard') }}" class="{{ 'on' if ep=='dashboard' }}">Dashboard</a>
+    <a href="{{ url_for('devices') }}" class="{{ 'on' if ep.startswith('device') }}">Devices</a>
+    <a href="{{ url_for('groups') }}" class="{{ 'on' if ep.startswith('group') }}">Groups / VLANs</a>
+    <a href="{{ url_for('logs') }}" class="{{ 'on' if ep=='logs' }}">Auth log</a>
+    <a href="{{ url_for('sessions') }}" class="{{ 'on' if ep=='sessions' }}">Sessions</a>
+  </nav>
+  <form method="post" action="{{ url_for('logout') }}" class="inline">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <button class="link">Log out {{ session.user }}</button>
+  </form>
+</header>
+{% endif %}
+<main>
+  {% with msgs = get_flashed_messages(with_categories=true) %}
+    {% for cat, m in msgs %}<div class="flash {{ cat }}">{{ m }}</div>{% endfor %}
+  {% endwith %}
+  {% block body %}{% endblock %}
+</main>
+<script>
+document.querySelectorAll('form[data-confirm]').forEach(f => f.addEventListener('submit', e => {
+  if (!confirm(f.dataset.confirm)) e.preventDefault();
+}));
+</script>
+{% block scripts %}{% endblock %}
+</body>
+</html>
